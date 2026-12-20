@@ -49,7 +49,9 @@ if [ -d "/tmp/source_repo" ]; then
 
     echo
     echo "-----------------------------Syncing repo-----------------------------"
-    mv -f /tmp/source_repo/* /tmp/dest_repo
+    # cp -a with /. includes dotfiles (.npmrc, .github, ...); a bare
+    # glob (source_repo/*) silently drops them.
+    cp -a /tmp/source_repo/. /tmp/dest_repo/
 
     if [[ $params == *"ts2js"* ]]
     then

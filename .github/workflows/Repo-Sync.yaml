@@ -54,6 +54,30 @@ jobs:
             https://github.com/whyour/qinglong master \
             https://${{ github.repository_owner }}:${{ secrets.ACTION_SECRET }}@github.com/kenzok78/qinglong keep
           [ -f /tmp/update ] && mv /tmp/dest_repo $dir || echo "status=updated" >> $GITHUB_OUTPUT
+      # Upstream Dockerfile COPYs static/, which is a frontend build
+      # product (gitignored), so build it first like upstream's
+      # build-docker-image.yml build-static job.
+      - name: Set up pnpm
+        if: steps.jd-panel-update.outputs.status != 'updated'
+        uses: pnpm/action-setup@master
+        with:
+          version: '8.3.1'
+      - name: Set up Node
+        if: steps.jd-panel-update.outputs.status != 'updated'
+        uses: actions/setup-node@main
+        with:
+          node-version-file: 'dest_repo/.nvmrc'
+          cache: 'pnpm'
+          cache-dependency-path: dest_repo/pnpm-lock.yaml
+      - name: Build static
+        if: steps.jd-panel-update.outputs.status != 'updated'
+        working-directory: dest_repo
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build:front
+          pnpm build:back
+          pnpm build:info
+          test -d static
       - name: Set up Docker Buildx
         if: steps.jd-panel-update.outputs.status != 'updated'
         uses: docker/setup-buildx-action@master
@@ -71,6 +95,9 @@ jobs:
           context: ./dest_repo
           file: ./dest_repo/docker/Dockerfile
           platforms: linux/amd64
+          build-args: |
+            QL_MAINTAINER=kenzok78
+            QL_BRANCH=master
           push: true
           tags: |
             ghcr.io/kenzok78/jd-panel:latest
